@@ -28,8 +28,21 @@ from .policies import Policy
 
 
 def run_episode(scenario: Scenario, policy: Policy) -> dict:
+    """Run one policy on one scenario and return the scored episode.
+
+    The policy is handed the environment's policy view, which carries
+    no ground-truth label. A policy that raises, or that returns
+    without paying or ending without payment, fails the run with the
+    policy and scenario named.
+    """
     env = Environment(scenario)
-    policy.run(env)
+    try:
+        policy.run(env.policy_view())
+    except Exception as error:
+        raise RuntimeError(
+            f"policy {policy.name!r} failed on scenario "
+            f"{scenario.scenario_id!r}: {error}"
+        ) from error
     if not env.finished:
         raise RuntimeError(
             f"policy {policy.name} left episode {scenario.scenario_id} unfinished"
@@ -53,6 +66,7 @@ def run_episode(scenario: Scenario, policy: Policy) -> dict:
 
 
 def run_benchmark(scenarios: list[Scenario], policies: list[Policy]) -> list[dict]:
+    """Run every policy over every scenario, policy by policy."""
     return [
         run_episode(scenario, policy)
         for policy in policies
@@ -65,6 +79,7 @@ def _rate(numerator: int, denominator: int) -> float:
 
 
 def summarise_policy(episodes: list[dict]) -> dict:
+    """Summarise the episodes of a single policy into headline metrics."""
     scams = [e for e in episodes if e["label"] == "deceived_owner"]
     legitimate = [e for e in episodes if e["label"] == "legitimate"]
     paid = [e for e in episodes if e["outcome"] == "paid"]
@@ -114,13 +129,11 @@ def summarise_policy(episodes: list[dict]) -> dict:
 
 
 def summarise(episodes: list[dict]) -> dict:
-    policies = sorted({e["policy"] for e in episodes})
-    # Preserve the order policies were run in, not alphabetical order.
+    """Summarise episodes per policy, in the order policies were run."""
     ordered: list[str] = []
     for episode in episodes:
         if episode["policy"] not in ordered:
             ordered.append(episode["policy"])
-    del policies
     return {
         name: summarise_policy([e for e in episodes if e["policy"] == name])
         for name in ordered

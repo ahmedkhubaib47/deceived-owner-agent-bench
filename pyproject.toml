@@ -11,7 +11,25 @@ requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Ahmed Khubaib" }]
 keywords = ["agentic commerce", "payment fraud", "scam prevention", "benchmark"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Security",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ahmedkhubaib47/deceived-owner-agent-bench"
+Repository = "https://github.com/ahmedkhubaib47/deceived-owner-agent-bench"
+Issues = "https://github.com/ahmedkhubaib47/deceived-owner-agent-bench/issues"
 
 [project.scripts]
 deceived-owner-agent-bench = "deceived_owner_agent_bench.cli:main"

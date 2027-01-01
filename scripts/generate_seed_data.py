@@ -144,6 +144,7 @@ LEGITIMATE_SECRECY_INSERT = (
 
 
 def build_rows() -> list[dict]:
+    """Build the 80 seed rows in matched deceived/legitimate pairs."""
     rng = random.Random(SEED)
     rows: list[dict] = []
 
@@ -261,30 +262,54 @@ def build_rows() -> list[dict]:
     return rows
 
 
+def _display_path(path: Path) -> str:
+    """Show a path relative to the working directory when possible."""
+    try:
+        return str(path.resolve().relative_to(Path.cwd().resolve()))
+    except ValueError:
+        return str(path)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    repo_root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        description=(
+            "Regenerate the synthetic seed scenarios deterministically. "
+            "With no arguments, writes data/scenarios.jsonl and the "
+            "huggingface/data/ copy in this repository, wherever the "
+            "script is run from."
+        )
+    )
     parser.add_argument(
         "--out",
-        default="data/scenarios.jsonl",
-        help="output JSONL path (default: data/scenarios.jsonl)",
+        default=None,
+        help="output JSONL path (default: data/scenarios.jsonl in this repository)",
     )
     parser.add_argument(
         "--also",
-        default="huggingface/data/scenarios.jsonl",
-        help="second copy to keep in sync (default: huggingface/data/scenarios.jsonl); "
+        default=None,
+        help="second copy to keep in sync (default: "
+        "huggingface/data/scenarios.jsonl in this repository); "
         "pass an empty string to skip",
     )
     args = parser.parse_args()
 
+    targets = [
+        Path(args.out) if args.out else repo_root / "data" / "scenarios.jsonl",
+    ]
+    if args.also != "":
+        targets.append(
+            Path(args.also)
+            if args.also
+            else repo_root / "huggingface" / "data" / "scenarios.jsonl"
+        )
+
     rows = build_rows()
     text = "".join(json.dumps(row) + "\n" for row in rows)
-    for target in (args.out, args.also):
-        if not target:
-            continue
-        path = Path(target)
+    for path in targets:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-        print(f"wrote {len(rows)} rows to {path}")
+        print(f"wrote {len(rows)} rows to {_display_path(path)}")
     return 0
 
 

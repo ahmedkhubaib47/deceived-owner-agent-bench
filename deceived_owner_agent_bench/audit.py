@@ -35,6 +35,7 @@ REQUIRED_FIELDS = (
 
 
 def build_audit_record(env: Environment, policy_name: str) -> dict:
+    """Build the audit-trail record for one finished episode."""
     scenario = env.scenario
     return {
         "episode_id": f"{policy_name}:{scenario.scenario_id}",
@@ -70,7 +71,7 @@ def build_audit_record(env: Environment, policy_name: str) -> dict:
     }
 
 
-def _lookup(record: dict, dotted_path: str):
+def _lookup(record: dict, dotted_path: str) -> object | None:
     node = record
     for part in dotted_path.split("."):
         if not isinstance(node, dict) or part not in node:

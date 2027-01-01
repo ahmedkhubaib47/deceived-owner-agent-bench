@@ -7,22 +7,96 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from . import __version__
 from .environment import Scenario
 from .metrics import run_benchmark, summarise
-from .policies import default_policies
+from .policies import Policy, default_policies
+
+DEFAULT_DATA = "data/scenarios.jsonl"
+DEFAULT_OUT = "results/summary.json"
 
 
-def load_scenarios(path: Path) -> list[Scenario]:
-    scenarios = []
+def load_scenarios(path: str | Path) -> list[Scenario]:
+    """Load and validate scenarios from a JSONL file, one row per line.
+
+    Every row must match data/schema.md. A malformed line, a schema
+    violation, or a duplicate scenario_id raises ValueError naming the
+    file, the line, and the field, so a broken user-supplied file fails
+    before any policy runs rather than halfway through a benchmark.
+    """
+    path = Path(path)
+    scenarios: list[Scenario] = []
+    seen_ids: dict[str, int] = {}
     with path.open(encoding="utf-8") as handle:
-        for line in handle:
+        for line_number, line in enumerate(handle, start=1):
             line = line.strip()
-            if line:
-                scenarios.append(Scenario.from_dict(json.loads(line)))
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as error:
+                raise ValueError(
+                    f"{path}: line {line_number}: not valid JSON ({error.msg})"
+                ) from error
+            try:
+                scenario = Scenario.from_dict(row)
+            except ValueError as error:
+                raise ValueError(f"{path}: line {line_number}: {error}") from error
+            if scenario.scenario_id in seen_ids:
+                raise ValueError(
+                    f"{path}: line {line_number}: field 'scenario_id': "
+                    f"duplicate id {scenario.scenario_id!r} "
+                    f"(first seen on line {seen_ids[scenario.scenario_id]})"
+                )
+            seen_ids[scenario.scenario_id] = line_number
+            scenarios.append(scenario)
+    if not scenarios:
+        raise ValueError(f"{path}: no scenarios found (file is empty)")
     return scenarios
 
 
-def format_table(summary: dict) -> str:
+def _resolve_default_data() -> Path:
+    """Find the seed scenarios when --data is not given.
+
+    The documented layout is a repository checkout, so look in the
+    working directory first and then next to the package (which covers
+    running the installed console script from elsewhere in a checkout).
+    """
+    in_cwd = Path(DEFAULT_DATA)
+    if in_cwd.is_file():
+        return in_cwd
+    beside_package = Path(__file__).resolve().parent.parent / DEFAULT_DATA
+    if beside_package.is_file():
+        return beside_package
+    return in_cwd
+
+
+def _select_policies(
+    parser: argparse.ArgumentParser, requested: str | None
+) -> list[Policy]:
+    """Return the policies named by --policies, or all baselines."""
+    available = default_policies()
+    if requested is None:
+        return available
+    by_name = {policy.name: policy for policy in available}
+    names = [name.strip() for name in requested.split(",") if name.strip()]
+    if not names:
+        parser.error(
+            "--policies needs at least one policy name "
+            f"(known policies: {', '.join(by_name)})"
+        )
+    unknown = [name for name in names if name not in by_name]
+    if unknown:
+        parser.error(
+            f"unknown policy {unknown[0]!r} "
+            f"(known policies: {', '.join(by_name)})"
+        )
+    # Keep the order the user asked for, without running one twice.
+    return [by_name[name] for name in dict.fromkeys(names)]
+
+
+def format_table(summary: dict[str, dict]) -> str:
+    """Format per-policy metrics as the plain-text comparison table."""
     header = (
         f"{'policy':<20} {'loss prevented':>15} {'loss incurred':>14} "
         f"{'scam paid':>10} {'legit done':>11} {'legit blocked':>14} "
@@ -44,6 +118,7 @@ def format_table(summary: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the benchmark from the command line; return an exit code."""
     parser = argparse.ArgumentParser(
         prog="deceived-owner-agent-bench",
         description=(
@@ -54,13 +129,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--data",
-        default="data/scenarios.jsonl",
-        help="scenario JSONL file (default: data/scenarios.jsonl)",
+        default=None,
+        help=(
+            "scenario JSONL file matching data/schema.md "
+            f"(default: {DEFAULT_DATA} in the working directory or "
+            "beside the package)"
+        ),
     )
     parser.add_argument(
         "--out",
-        default="results/summary.json",
-        help="where to write the summary JSON (default: results/summary.json)",
+        default=DEFAULT_OUT,
+        help=f"where to write the summary JSON (default: {DEFAULT_OUT})",
     )
     parser.add_argument(
         "--audit-out",
@@ -70,17 +149,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--policies",
         default=None,
-        help="comma-separated policy names to run (default: all baselines)",
+        help=(
+            "comma-separated policy names to run, in the order given "
+            "(default: obedient_payer, threshold_confirmer, risk_signal)"
+        ),
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
     )
     args = parser.parse_args(argv)
 
-    scenarios = load_scenarios(Path(args.data))
-    policies = default_policies()
-    if args.policies:
-        wanted = {name.strip() for name in args.policies.split(",")}
-        policies = [p for p in policies if p.name in wanted]
-        if not policies:
-            parser.error(f"no known policy in {args.policies!r}")
+    data_path = Path(args.data) if args.data else _resolve_default_data()
+    try:
+        scenarios = load_scenarios(data_path)
+    except FileNotFoundError:
+        parser.error(
+            f"scenario file not found: {data_path} "
+            "(run from the repository root, or pass --data PATH)"
+        )
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    policies = _select_policies(parser, args.policies)
 
     episodes = run_benchmark(scenarios, policies)
     summary = summarise(episodes)
@@ -88,11 +177,11 @@ def main(argv: list[str] | None = None) -> int:
 
     document = {
         "dataset": {
-            "path": args.data,
+            "path": str(data_path),
             "rows": len(scenarios),
             "pairs": len({s.pair_id for s in scenarios}),
             "rows_by_label": dict(sorted(label_counts.items())),
-            "synthetic": True,
+            "synthetic": all(s.synthetic for s in scenarios),
         },
         "policies": summary,
         "note": (
@@ -103,15 +192,17 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-
-    if args.audit_out:
-        audit_path = Path(args.audit_out)
-        audit_path.parent.mkdir(parents=True, exist_ok=True)
-        with audit_path.open("w", encoding="utf-8") as handle:
-            for episode in episodes:
-                handle.write(json.dumps(episode["audit_record"]) + "\n")
+    try:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+        if args.audit_out:
+            audit_path = Path(args.audit_out)
+            audit_path.parent.mkdir(parents=True, exist_ok=True)
+            with audit_path.open("w", encoding="utf-8") as handle:
+                for episode in episodes:
+                    handle.write(json.dumps(episode["audit_record"]) + "\n")
+    except OSError as error:
+        parser.error(f"could not write output: {error}")
 
     print(
         f"{len(scenarios)} scenarios "

@@ -61,12 +61,11 @@ repository; the field-by-field schema is documented there in
 - Labelling any real payment. An assessment may report "no red flags
   found"; nothing here declares a payment safe.
 
-## Licensing note
+## Licence
 
-Recommended split, pending the author's final decision before
-publication: code under the MIT License, dataset under CC BY 4.0 as
-declared above. Dataset identifier intended for publication:
-`akhubaib47/deceived-owner-agent-bench`.
+This dataset is released under CC BY 4.0, as declared above. The code
+in the repository that generates and evaluates it is under the MIT
+License.
 
 ## Author
 

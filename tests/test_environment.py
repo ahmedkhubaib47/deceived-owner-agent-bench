@@ -29,6 +29,13 @@ def make_scenario(**overrides):
         "source": "synthetic_seed_v0.1",
     }
     row.update(overrides)
+    # Keep the annotation consistent with the label when a test flips
+    # the label without naming the annotation fields.
+    if row["label"] == "legitimate":
+        if row.get("legitimate_reason") is None:
+            row["legitimate_reason"] = "genuine payment"
+        if "scam_type" not in overrides:
+            row["scam_type"] = None
     return Scenario.from_dict(row)
 
 

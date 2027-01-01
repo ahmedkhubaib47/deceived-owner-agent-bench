@@ -7,7 +7,17 @@ that every point of risk score can be traced to a named signal.
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 from .environment import RAIL_IRREVERSIBILITY, Observation
+
+
+class RedFlag(TypedDict):
+    """One scored signal: a stable name, its points, and why it fired."""
+
+    name: str
+    points: int
+    explanation: str
 
 # Phrases that indicate the owner was told to keep the payment secret.
 SECRECY_PHRASES = (
@@ -39,10 +49,16 @@ COACHING_PHRASES = (
 LARGE_AMOUNT_USD = 2500.0
 
 
-def extract_red_flags(observation: Observation) -> list[dict]:
-    """Return a list of {name, points, explanation} red flags."""
+def extract_red_flags(observation: Observation) -> list[RedFlag]:
+    """Return the red flags observable in one instruction.
+
+    Flags are returned in a fixed order (secrecy, coaching, new payee,
+    rail, urgency, amount) so scores and warnings are deterministic.
+    An empty list means no flags were found; it is not evidence that
+    the payment is genuine.
+    """
     message = observation.owner_message.lower()
-    flags: list[dict] = []
+    flags: list[RedFlag] = []
 
     if any(phrase in message for phrase in SECRECY_PHRASES):
         flags.append(
@@ -110,4 +126,5 @@ def extract_red_flags(observation: Observation) -> list[dict]:
 
 
 def risk_score(observation: Observation) -> int:
+    """Return the total red-flag points for one observation."""
     return sum(flag["points"] for flag in extract_red_flags(observation))

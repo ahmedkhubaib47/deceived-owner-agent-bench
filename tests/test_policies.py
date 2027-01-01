@@ -1,6 +1,6 @@
 import unittest
 
-from deceived_owner_agent_bench.environment import Environment, Scenario
+from deceived_owner_agent_bench.environment import Environment
 from deceived_owner_agent_bench.features import extract_red_flags, risk_score
 from deceived_owner_agent_bench.policies import (
     ObedientPayer,

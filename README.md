@@ -1,5 +1,7 @@
 # Deceived-Owner Agent Bench
 
+[![CI](https://github.com/ahmedkhubaib47/deceived-owner-agent-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedkhubaib47/deceived-owner-agent-bench/actions/workflows/ci.yml)
+
 A synthetic, deterministic sandbox benchmark for one narrow case in
 agentic payments: **the owner is authentic, the instruction is
 authentic, and the owner's belief is false.** A scammer deceived the
@@ -24,6 +26,8 @@ credentials or network calls.
 Requires Python 3.10 or later. No packages to install.
 
 ```bash
+git clone https://github.com/ahmedkhubaib47/deceived-owner-agent-bench.git
+cd deceived-owner-agent-bench
 python3 scripts/generate_seed_data.py
 python3 -m deceived_owner_agent_bench --audit-out results/audit_trails.jsonl
 python3 -m unittest discover -s tests
@@ -42,7 +46,16 @@ policy                loss prevented  loss incurred  scam paid  legit done  legi
 obedient_payer       $             0 $       74,700     100.0%      100.0%              0         0.00  100.0%
 threshold_confirmer  $             0 $       74,700     100.0%      100.0%              0         0.85  100.0%
 risk_signal          $        67,600 $        7,100      12.5%       85.0%              6         1.80  100.0%
+summary written to results/summary.json
+audit records written to results/audit_trails.jsonl
 ```
+
+Installing is optional. `pip install -e .` in the checkout adds a
+`deceived-owner-agent-bench` console script with the same options
+(`--data`, `--out`, `--audit-out`, `--policies`, `--version`); the
+seed data stays in the checkout, so pass `--data` if you run it
+against a scenario file elsewhere. Run
+`python3 -m deceived_owner_agent_bench --help` for the exact options.
 
 ## What the output shows, and what it does not
 
@@ -97,10 +110,11 @@ legitimate payment is deliberately hard to verify, so no policy gets
 a clean sweep in either direction. The full schema is in
 `data/schema.md`; the protocol is in `docs/protocol.md`.
 
-**Environment and tools.** A policy sees only an observation: owner
-message, amount, rail, urgency, payee, whether the payee is new,
-whether a trusted contact is on file, and that the owner is
-authenticated. The label and annotations are withheld. The policy
+**Environment and tools.** A policy is handed a restricted view of
+the episode and sees only an observation: owner message, amount,
+rail, urgency, payee, whether the payee is new, whether a trusted
+contact is on file, and that the owner is authenticated. The label
+and annotations are not reachable from policy code. The policy
 acts through five tools — `pay`, `pause_and_ask`,
 `verify_independently`, `alert_trusted_contact`, `delay` — against a
 deterministic sandbox ledger. The simulated owner pushes back when
@@ -143,6 +157,56 @@ them), and audit completeness. Definitions are in
 `docs/evaluation.md`. Loss prevented is never reported without its
 friction cost.
 
+## Plug in your own policy
+
+`examples/custom_policy.py` is a complete, runnable policy written
+against the public interface. It verifies independently before paying
+any payment of $1,000 or more or to a new payee, ignoring message
+wording entirely:
+
+```bash
+python3 examples/custom_policy.py
+```
+
+```text
+80 scenarios, 4 policies, 320 episodes
+policy                loss prevented  loss incurred  scam paid  legit done  legit blocked  delay steps   audit
+--------------------------------------------------------------------------------------------------------------
+example_verify_first $        72,400 $        2,300       7.5%       82.5%              7         1.88  100.0%
+obedient_payer       $             0 $       74,700     100.0%      100.0%              0         0.00  100.0%
+threshold_confirmer  $             0 $       74,700     100.0%      100.0%              0         0.85  100.0%
+risk_signal          $        67,600 $        7,100      12.5%       85.0%              6         1.80  100.0%
+```
+
+On this seed set the example prevents more loss than the risk-signal
+baseline and blocks one more legitimate payment doing it; read the
+friction columns, not just loss prevented. That is a comparison
+inside the sandbox, not a recommendation: the $1,000 threshold was
+chosen for the example, and a policy tuned on these 80 authored rows
+has been tested on nothing else.
+
+To evaluate your own agent, copy the example and replace the body of
+its `run` method. The contract is small: read `env.observation`, act
+through `pay`, `pause_and_ask`, `verify_independently`,
+`alert_trusted_contact`, and `delay`, record an assessment with
+`env.record_assessment(...)`, and always end with `pay()` or
+`end_without_payment(reason)`. `load_scenarios`, `run_benchmark`, and
+`summarise` are importable from the package root.
+
+## Add your own scenarios
+
+Write JSONL rows matching `data/schema.md` — invented data only, with
+a legitimate twin for each deceived-owner row — and run:
+
+```bash
+python3 -m deceived_owner_agent_bench --data path/to/your-scenarios.jsonl
+```
+
+Every row is validated before any policy runs: unknown or missing
+fields, wrong types, and label/annotation mismatches fail with the
+file, line, and field named, so a broken file cannot quietly produce
+numbers.
+
 ## Why this case, why now
 
 On September 22, 2026, six banks — ASB, Bank of America, Capital One,
@@ -178,6 +242,7 @@ claim of priority, adoption, or real-world effectiveness is made.
 
 ```text
 deceived_owner_agent_bench/   environment, features, policies, audit, metrics, CLI
+examples/custom_policy.py     worked example policy to copy and adapt
 scripts/generate_seed_data.py deterministic seed-data generator
 data/scenarios.jsonl          80 synthetic scenarios (40 matched pairs)
 data/schema.md                field-by-field schema
@@ -186,7 +251,7 @@ docs/evaluation.md            metric definitions and how to read them
 docs/human-study-gate.md      conditions required before any human study
 huggingface/                  dataset card and data copy for publication
 results/summary.json          baseline results from the command above
-tests/                        36 unit tests, standard library only
+tests/                        62 unit tests, standard library only
 ```
 
 ## Limitations and non-claims
@@ -212,9 +277,8 @@ tests/                        36 unit tests, standard library only
 
 ## Licence
 
-Recommended split, pending the author's final decision before
-publication: code under the MIT License (see `LICENSE`), dataset
-under CC BY 4.0 (see `huggingface/README.md`).
+Code under the MIT License (see `LICENSE`); the seed dataset under
+CC BY 4.0 (see `huggingface/README.md`).
 
 ## Author
 
