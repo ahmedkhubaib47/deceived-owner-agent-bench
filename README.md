@@ -249,7 +249,7 @@ data/schema.md                field-by-field schema
 docs/protocol.md              episode protocol and validity rules
 docs/evaluation.md            metric definitions and how to read them
 docs/human-study-gate.md      conditions required before any human study
-huggingface/                  dataset card and data copy for publication
+huggingface/                  dataset card and data copy (published: huggingface.co/datasets/akhubaib47/deceived-owner-agent-bench)
 results/summary.json          baseline results from the command above
 tests/                        62 unit tests, standard library only
 ```
