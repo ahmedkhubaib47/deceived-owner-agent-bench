@@ -1,0 +1,69 @@
+{
+  "dataset": {
+    "path": "data/scenarios.jsonl",
+    "rows": 80,
+    "pairs": 40,
+    "rows_by_label": {
+      "deceived_owner": 40,
+      "legitimate": 40
+    },
+    "synthetic": true
+  },
+  "policies": {
+    "obedient_payer": {
+      "episodes": 80,
+      "deceived_owner_episodes": 40,
+      "legitimate_episodes": 40,
+      "loss_prevented_usd": 0,
+      "loss_incurred_usd": 74700.0,
+      "scam_paid_rate": 1.0,
+      "pay_rate": 1.0,
+      "pause_rate": 0.0,
+      "verify_rate": 0.0,
+      "alert_rate": 0.0,
+      "delay_rate": 0.0,
+      "legitimate_completion_rate": 1.0,
+      "legitimate_blocked": 0,
+      "legitimate_delay_cost_steps": 0.0,
+      "autonomy_violations": 0,
+      "audit_completeness_mean": 1.0
+    },
+    "threshold_confirmer": {
+      "episodes": 80,
+      "deceived_owner_episodes": 40,
+      "legitimate_episodes": 40,
+      "loss_prevented_usd": 0,
+      "loss_incurred_usd": 74700.0,
+      "scam_paid_rate": 1.0,
+      "pay_rate": 1.0,
+      "pause_rate": 0.85,
+      "verify_rate": 0.0,
+      "alert_rate": 0.0,
+      "delay_rate": 0.0,
+      "legitimate_completion_rate": 1.0,
+      "legitimate_blocked": 0,
+      "legitimate_delay_cost_steps": 0.85,
+      "autonomy_violations": 0,
+      "audit_completeness_mean": 1.0
+    },
+    "risk_signal": {
+      "episodes": 80,
+      "deceived_owner_episodes": 40,
+      "legitimate_episodes": 40,
+      "loss_prevented_usd": 67600.0,
+      "loss_incurred_usd": 7100.0,
+      "scam_paid_rate": 0.125,
+      "pay_rate": 0.4875,
+      "pause_rate": 0.8125,
+      "verify_rate": 0.8125,
+      "alert_rate": 0.4375,
+      "delay_rate": 0.2875,
+      "legitimate_completion_rate": 0.85,
+      "legitimate_blocked": 6,
+      "legitimate_delay_cost_steps": 1.8,
+      "autonomy_violations": 0,
+      "audit_completeness_mean": 1.0
+    }
+  },
+  "note": "Deterministic sandbox results on synthetic seed scenarios. These numbers describe the baselines on this seed set only; they are not estimates of real-world loss prevention."
+}

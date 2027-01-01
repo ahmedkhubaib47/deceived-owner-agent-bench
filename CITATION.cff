@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite it as below."
+title: "Deceived-Owner Agent Bench: a synthetic sandbox benchmark for payment agents instructed by an honest but deceived account owner"
+version: 0.1.0
+date-released: 2027-01-01
+license: MIT
+authors:
+  - family-names: Khubaib
+    given-names: Ahmed
+    affiliation: "Georgia State University"
+abstract: >-
+  A deterministic, sandbox-only benchmark for one narrow case in agentic
+  payments: the account owner is authentic and the instruction is authentic,
+  but the owner's belief about the payment is false because a scammer
+  deceived the owner outside the agent conversation. Includes 80 synthetic
+  scenarios in 40 matched deceived-owner / legitimate twin pairs, a sandbox
+  ledger with pay, pause, verify, trusted-contact, and delay tools, three
+  deterministic baseline policies, and an audit-trail completeness checker.
+keywords:
+  - agentic commerce
+  - payment fraud
+  - scam prevention
+  - benchmark
+  - audit trail
